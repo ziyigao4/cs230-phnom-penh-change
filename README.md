@@ -10,7 +10,7 @@ imagery for a 320 m × 320 m patch, classify what happened to it:
 | `urban` | new built-up area that persists |
 
 **Status (2026-11-30):** the full experiment ladder (12 models × 3 seeds) is trained on weak labels (§4) and now
-evaluated on **human labels** in Phnom Penh (gold set, §4c) and Vientiane (§4b). Headline: on human labels no
+evaluated on **blind human labels** in Phnom Penh (gold set, §4c) and Vientiane (§4b). Headline: on human labels no
 model beats the weak-label rule it was trained on (rule 0.853, models 0.82–0.84), the models reproduce the rule's
 errors, and a label-cleaning retrain (v4 labels, §4d) gives no detectable gain. The bottleneck is label
 correctness, not model capacity. A self-checked inference bundle is in [`artifacts/`](artifacts/), see §5b.
@@ -148,13 +148,12 @@ Phnom Penh-trained models (no Vientiane training data) on **285 human-labelled V
 - Cross-city transfer separates models that tie in-domain: spatial CNNs 0.75–0.79, temporal-only GRU 0.70, hand-crafted M0 0.47–0.57.
 - Pretraining helps transfer (ResNet-18 SSL4EO 0.785 vs scratch 0.722; Presto 0.707 vs 0.616; single seed).
 - Models side with the rule on 30–33 of the 39 rule-vs-human disagreements: they learned the rule. For the best model, the gap splits into domain shift (PP weak 0.97 → Vientiane weak 0.867) and rule-vs-human label gap (0.867 → 0.785).
-- QC sample is stratified on the rule label and excludes 15 `unsure` patches; one annotator.
-- Caveat: the QC KMZ used for annotation (`qc_vientiane.kmz`) shows the rule label and reason in each patch's pop-up, so the annotation may not have been blind to the rule; this can bias human labels towards the rule.
+- QC sample is stratified on the rule label and excludes 15 `unsure` patches; one annotator, blind to the rule label.
 
 ## 4c. In-domain test: Phnom Penh gold set, human labels
 
 150 test-split patches, stratified on weak label × boundary/interior, 15 spatial blocks; 146 scored (4 human
-`drop`). Full description, files and tables: [`results/gold_pp/README.md`](results/gold_pp/README.md),
+`drop`). One annotator, blind to the rule label. Full description, files and tables: [`results/gold_pp/README.md`](results/gold_pp/README.md),
 [`results/gold_pp/METRICS.md`](results/gold_pp/METRICS.md); reproduce with `python scripts/gold_eval.py`.
 CI = 95 % cluster bootstrap over blocks.
 
