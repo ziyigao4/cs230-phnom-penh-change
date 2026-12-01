@@ -9,8 +9,8 @@ All numbers here are produced by [`scripts/gold_eval.py`](../../scripts/gold_eva
   test split, `weight` = 1 / inclusion probability (`gold_pp150_sampling_key.csv`).
 - Drawn only from the 3731 patches the rule did **not** drop, so the hard cases the rule abstains on are not
   represented → scores are optimistic for the full city.
-- One annotator, Google Earth historical imagery. The annotation sheet (`gold_pp150_labels.csv`) did not contain
-  the weak label.
+- One annotator, **blind to the weak label** (the annotation sheet `gold_pp150_labels.csv` does not contain it),
+  Google Earth historical imagery.
 - Human label ∈ stable / seasonal / urban / drop. **4 drops** (reasons in `drop_reason` / `notes`):
   2 low visibility, 1 out of taxonomy (artificial sand infill = land reclamation), 1 sub-threshold mixed change.
   **146 scored patches.** After a double-check, Q020 and Q022 were relabelled stable → urban (noted in `notes`).
