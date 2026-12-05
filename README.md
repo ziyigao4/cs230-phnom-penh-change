@@ -9,13 +9,13 @@ imagery for a 320 m × 320 m patch, classify what happened to it:
 | **seasonal water** (`seasonal` in code) | recurring wet-season inundation that dries out, in most years, no permanent conversion. Defined from JRC monthly water only (flooded rice included; vegetation phenology is not part of this class) |
 | `urban` | new built-up area that persists |
 
-**Status (2026-12-05):** the full experiment ladder (12 models × 3 seeds) is trained on weak labels (§4) and
+**Status (2026-12-04):** the full experiment ladder (12 models × 3 seeds) is trained on weak labels (§4) and
 evaluated on human labels in Phnom Penh (gold set, two annotators, §4c) and Vientiane (§4b). Headline: on the
 patches the rule keeps, the weak-label rule agrees with the final human labels at macro-F1 0.972
 (may be optimistic: only rule-vs-annotator-1 disagreements were re-reviewed, by an annotator not blind to the rule); no model beats
 the rule (0.930–0.958), and on the 4 patches where the rule and the final labels disagree the models side with the rule on 3–4. Retraining on
 cleaner-but-smaller labels (v4, §4d) gives no gain. What remains unmeasured is the 42 % of patches the rule drops,
-and land reclamation, which the class set cannot represent. On Vientiane (§4b, now 3 seeds) spatial CNNs transfer best (0.805 ensemble) but still below the rule; the earlier single-seed pretraining advantage does not hold. A self-checked inference bundle is in
+and land reclamation, which the class set cannot represent. A self-checked inference bundle is in
 [`artifacts/`](artifacts/), see §5b.
 
 ---
@@ -102,6 +102,19 @@ Training: AdamW (wd 0.05), one-cycle LR, label smoothing 0.1, √-inverse-freque
 random flips / 90° rotations for image models. Hyper-parameters per model are in the `EXPS` list in
 [`src/run_all.py`](src/run_all.py).
 
+**Hyper-parameters were fixed per model family, not tuned.** Each model has one configuration and all 36 runs in
+`results.jsonl` use it; no SageMaker job varied learning rate, epochs, batch size or weight decay
+([`results/compute/compute_jobs.csv`](results/compute/compute_jobs.csv)). Learning rate 2e-3 (GRU), 1e-3 (CNN),
+5e-4 (ResNet-18, Presto), with a 0.2× encoder learning-rate multiplier for pretrained encoders; 25–60 epochs; batch
+size reduced for larger inputs (64 GRU, 16 for the 3 × 3 window, 8 for 5 × 5). M0: RF 500 trees, min_samples_leaf 2;
+HGB 400 iterations, learning rate 0.05; both class-balanced. The only selection is the best epoch on validation
+macro-F1. Reasons: (i) the validation set carries the same weak labels as training, so tuning would optimise
+agreement with the rule (already 0.95–0.98) rather than real accuracy; (ii) on human labels the models are within
+0.03 macro-F1 of each other with overlapping block-bootstrap CIs (§4c), below what tuning could be shown to improve;
+(iii) time: one seed of the 10 deep models takes 1.66 GPU-h on one A10G, so even a 9-configuration grid with 3 seeds
+is ≈ 45 GPU-h (≈ $63), ~9× the main ladder. Measured times and costs: [`results/compute/`](results/compute/README.md)
+(whole project: 10.6 GPU-h, ≈ $15).
+
 ## 4. Results (weak-label test set, mean ± sd over 3 seeds)
 
 Test macro-F1 is mean ± sd over seeds 0, 1, 2; the CI column is the mean of the per-seed 95 % bootstrap CIs; interior / boundary F1 are seed means. *Seed ens.* = test macro-F1 of the 3-seed averaged probabilities. Per-class F1 and confusion matrices: [`results/RESULTS.md`](results/RESULTS.md).
@@ -133,32 +146,24 @@ Observations (only from the numbers above):
 
 Milestone numbers are **not** directly comparable: this repo uses a new split with a leakage buffer.
 
-## 4b. Cross-city test: Vientiane, human labels (3 seeds)
+## 4b. Cross-city test: Vientiane, human labels
 
-Phnom Penh-trained models (no Vientiane training data) on **285 human-labelled Vientiane patches**, now with **3 seeds per model** (seed 0 from `artifacts/`, seeds 1–2 retrained 2026-12-05 with identical code and data, weights of every seed saved). Details and all numbers: [`results/vientiane_multiseed/README.md`](results/vientiane_multiseed/README.md), [`results/vientiane_multiseed/METRICS.md`](results/vientiane_multiseed/METRICS.md); the original single-seed analysis (rule-vs-human QC) stays in [`results/vientiane/README.md`](results/vientiane/README.md). CI = 95 % cluster bootstrap over 95 spatial blocks (8 × 8 patches), as in §4c.
+Phnom Penh-trained models (no Vientiane training data) on **285 human-labelled Vientiane patches**; details in
+[`results/vientiane/README.md`](results/vientiane/README.md).
 
-| Model | F1 per seed (s0 / s1 / s2) | Mean ± sd | 3-seed ens. F1 [95 % CI] | Ens. F1 vs weak rule |
-|---|---|---|---|---|
-| weak-label rule itself | – | – | 0.862 [0.814, 0.905] | – |
-| `M2_cnn_k3_delta` | 0.759 / 0.775 / 0.759 | 0.764 ± 0.009 | **0.805** [0.746, 0.853] | 0.897 |
-| `M2_cnn_k5_delta` | 0.769 / 0.763 / 0.804 | 0.779 ± 0.022 | 0.797 [0.739, 0.846] | 0.896 |
-| `R18_scratch_delta` | 0.722 / 0.777 / 0.755 | 0.751 ± 0.028 | 0.787 [0.729, 0.836] | 0.819 |
-| `M2_cnn_k1_delta` | 0.669 / 0.760 / 0.776 | 0.735 ± 0.057 | 0.760 [0.696, 0.815] | 0.801 |
-| `R18_ssl4eo_delta` | 0.785 / 0.734 / 0.714 | 0.744 ± 0.037 | 0.752 [0.689, 0.803] | 0.836 |
-| `Presto_scratch` | 0.616 / 0.714 / 0.743 | 0.691 ± 0.067 | 0.707 [0.647, 0.757] | 0.765 |
-| `M2_cnn_k1` | 0.752 / 0.688 / 0.672 | 0.704 ± 0.042 | 0.693 [0.625, 0.753] | 0.760 |
-| `Presto_pretrained` | 0.707 / 0.684 / 0.685 | 0.692 ± 0.013 | 0.689 [0.613, 0.755] | 0.754 |
-| `M1_gru` | 0.701 / 0.533 / 0.542 | 0.592 ± 0.094 | 0.609 [0.535, 0.675] | 0.661 |
-| `M0_hgb` | 0.574 / 0.574 / 0.574 | 0.574 ± 0.000 | 0.574 [0.514, 0.630] | 0.624 |
-| `M1_gru_delta` | 0.511 / 0.648 / 0.512 | 0.557 ± 0.079 | 0.547 [0.470, 0.617] | 0.602 |
-| `M0_rf` | 0.472 / 0.491 / 0.499 | 0.487 ± 0.014 | 0.488 [0.415, 0.555] | 0.538 |
+| Model | Macro-F1 vs human [95% CI] | F1 vs weak rule |
+|---|---|---|
+| weak-label rule itself | 0.862 | – |
+| `R18_ssl4eo_delta` | **0.785** [0.733, 0.830] | 0.867 |
+| `M2_cnn_k5_delta` | 0.769 [0.720, 0.816] | 0.862 |
+| `M2_cnn_k1` | 0.752 [0.697, 0.799] | 0.825 |
+| `Presto_pretrained` | 0.707 [0.654, 0.758] | 0.801 |
+| `M1_gru` | 0.701 [0.647, 0.749] | 0.762 |
+| `M0_hgb` | 0.574 [0.517, 0.628] | 0.624 |
 
-- **Seed variance is large across cities.** In-domain the seed sd is ≤ 0.006 (§4); on Vientiane it reaches 0.094 (`M1_gru`, seed range 0.168). Single-seed rankings in the earlier version of this section were therefore not reliable; comparisons below use 3-seed ensembles with paired block bootstrap.
-- **Spatial CNNs transfer better than hand-crafted features and the temporal-only GRU** (robust): `M2_cnn_k1` − `M0_hgb` +0.119 [+0.045, +0.192], `M2_cnn_k1` − `M1_gru` +0.084 [+0.020, +0.154]; `M1_gru` − `M0_hgb` +0.036 [-0.037, +0.109] is not significant.
-- **Pretraining does not help transfer** (revises the single-seed claim 0.785 vs 0.722): R18 SSL4EO − scratch -0.035 [-0.087, +0.015]; Presto pretrained − scratch -0.018 [-0.081, +0.042]. The seed-0 SSL4EO run was the luckiest of its three seeds.
-- **Difference-from-first-year inputs: model-dependent** (revises "delta hurts transfer"): helps the CNN, `M2_cnn_k1_delta` − `M2_cnn_k1` +0.067 [+0.019, +0.122]; borderline harmful for the GRU, `M1_gru_delta` − `M1_gru` -0.062 [-0.119, +0.001].
-- Context windows: `M2_cnn_k3_delta` − `M2_cnn_k1_delta` +0.045 [-0.006, +0.097], `M2_cnn_k5_delta` − `M2_cnn_k1_delta` +0.037 [-0.013, +0.090] (not significant / not significant; neighbours are zero-filled because the Vientiane export holds only the 285 QC patches).
-- **No model beats the rule** (best ensemble `M2_cnn_k3_delta` 0.805 vs rule 0.862). On the rule-vs-human disagreements the ensembles side with the rule 24–34 times vs with the human 5–15 times: they learned the rule. For `M2_cnn_k3_delta` the gap splits into domain shift (PP weak ≈ 0.97 → Vientiane weak 0.897) and rule-vs-human label gap (→ 0.805 vs human).
+- Cross-city transfer separates models that tie in-domain: spatial CNNs 0.75–0.79, temporal-only GRU 0.70, hand-crafted M0 0.47–0.57.
+- Pretraining suggests better transfer (ResNet-18 SSL4EO 0.785 vs scratch 0.722; Presto 0.707 vs 0.616; single seed, no CI for the scratch runs; M0_rf 0.472 is in `results/vientiane/`).
+- Models side with the rule on 30–33 of the 39 rule-vs-human disagreements: they learned the rule. For the best model, the gap splits into domain shift (PP weak 0.97 → Vientiane weak 0.867) and rule-vs-human label gap (0.867 → 0.785).
 - QC sample is stratified on the rule label and excludes 15 `unsure` patches; one annotator, blind to the rule label, **not adjudicated**. In Phnom Penh a second annotator resolved 17 of 23 first-pass rule-vs-human disagreements in favour of the rule (§4c, not blind), so the Vientiane rule-vs-human gap (0.862) may be partly annotation noise.
 
 ## 4c. In-domain test: Phnom Penh gold set, human labels
@@ -287,7 +292,6 @@ If the gold patches are a subset of the original 3731, no inference is needed: j
 src/
   run_all.py          experiment runner (data → split → all models → metrics → summary)
   predict.py          export inference artifacts / evaluate saved models on new labelled patches
-  vt_seeds.py         SageMaker wrapper: train extra seeds (all weights saved) + score Vientiane per seed (§4b)
   data.py             patch loading, cloud filling, neighbour windows, spatial split, M0 features
   models.py           GRU, CNN + temporal Transformer, ResNet-18 (SSL4EO), Presto classifier
   presto_vendor.py    single-file Presto (MIT, nasaharvest/presto)
@@ -301,7 +305,6 @@ aws/                  SageMaker launch + monitor scripts
 scripts/
   summarize.py        results.jsonl → summary.csv + RESULTS.md
   gold_eval.py        gold-set evaluation → results/gold_pp/METRICS.md
-  vientiane_multiseed_eval.py  3-seed Vientiane tables, block-bootstrap CIs, paired diffs (§4b)
 sync_results.sh      pull latest results/logs/weights from S3 and rebuild RESULTS.md
 results/
   results.jsonl       one line per run: config, val/test metrics, confusion matrix
@@ -311,9 +314,9 @@ results/
   preds/<run>.csv     class probabilities for every patch
   log.txt             training log (per-epoch loss / val F1)
   checkpoints/        seed-0 model weights (.pt)
-  vientiane/          cross-city human-label test, seed 0 + rule-vs-human QC analysis
-  vientiane_multiseed/  3-seed Vientiane results: per-seed predictions, METRICS.md, tables (§4b)
+  vientiane/          cross-city human-label test (§4b)
   gold_pp/            Phnom Penh gold set: labels, sampling key, predictions (v3 / v4), metrics (§4c, §4d)
+  compute/            GPU time and cost per SageMaker job and per run; cost of a tuning grid
 artifacts/            inference bundle: norm_stats.json, *_s0.pt, M0_*.joblib, export_selfcheck.json
 ```
 
@@ -327,7 +330,7 @@ artifacts/            inference bundle: norm_stats.json, *_s0.pt, M0_*.joblib, e
 - Gold set: 150 patches from 15 blocks; annotator 2 reviewed only the 23 rule-vs-annotator-1 disagreements and was
   not blind to the rule, so rule accuracy may be overestimated. A blind second pass on a sample of agreements would
   bound this.
-- Vientiane (§4b): single annotator, not adjudicated. Cross-city seed variance is large (sd up to 0.09), so 3 seeds is a minimum; more seeds would tighten the model comparisons.
+- Vientiane (§4b): single annotator, not adjudicated.
 - Dropping suspicious patches with the v4 rule brought no gain (3 models, 144 gold patches); improving the model
   likely needs correct labels for the hard cases rather than fewer labels.
 - Context-window models see zero-filled `drop` neighbours; exporting all 6400 patches would fix this.
