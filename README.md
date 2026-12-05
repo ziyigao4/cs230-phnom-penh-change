@@ -6,14 +6,17 @@ imagery for a 320 m × 320 m patch, classify what happened to it:
 | Class | Meaning |
 |---|---|
 | `stable` | no lasting change (includes "always built-up" and permanent water) |
-| `seasonal` | recurring flooding / water in most years, no permanent conversion |
+| **seasonal water** (`seasonal` in code) | recurring wet-season inundation that dries out, in most years, no permanent conversion. Defined from JRC monthly water only (flooded rice included; vegetation phenology is not part of this class) |
 | `urban` | new built-up area that persists |
 
-**Status (2026-11-30):** the full experiment ladder (12 models × 3 seeds) is trained on weak labels (§4) and now
-evaluated on **blind human labels** in Phnom Penh (gold set, §4c) and Vientiane (§4b). Headline: on human labels no
-model beats the weak-label rule it was trained on (rule 0.853, models 0.82–0.84), the models reproduce the rule's
-errors, and a label-cleaning retrain (v4 labels, §4d) gives no detectable gain. The bottleneck is label
-correctness, not model capacity. A self-checked inference bundle is in [`artifacts/`](artifacts/), see §5b.
+**Status (2026-12-04):** the full experiment ladder (12 models × 3 seeds) is trained on weak labels (§4) and
+evaluated on human labels in Phnom Penh (gold set, two annotators, §4c) and Vientiane (§4b). Headline: on the
+patches the rule keeps, the weak-label rule agrees with the final human labels at macro-F1 0.972
+(may be optimistic: only rule-vs-annotator-1 disagreements were re-reviewed, by an annotator not blind to the rule); no model beats
+the rule (0.930–0.958), and on the 4 patches where the rule and the final labels disagree the models side with the rule on 3–4. Retraining on
+cleaner-but-smaller labels (v4, §4d) gives no gain. What remains unmeasured is the 42 % of patches the rule drops,
+and land reclamation, which the class set cannot represent. A self-checked inference bundle is in
+[`artifacts/`](artifacts/), see §5b.
 
 ---
 
@@ -47,7 +50,7 @@ The labels are **not** Dynamic World labels and not human ground truth. They are
 |---|---|
 | **urban** | Building fraction rises by ≥ 10 pp from 2016 to the 2022–2023 mean, and stays above the half-way point from some onset year in 2017–2021 onward (`onset_year` column). |
 | *(drop)* | Building data missing in any year, or building change is ambiguous (smaller growth, demolition, onset outside 2017–2021, or partial reversal). |
-| **seasonal** | Building fraction is flat (see stable), not permanent water, and in ≥ 4 of the 6 years at least one month is wet (≥ 10 % water) **and** one month is dry (≤ 2 % water). |
+| **seasonal water** | Building fraction is flat (see stable), not permanent water, and in ≥ 4 of the 6 years at least one month is wet (≥ 10 % water) **and** one month is dry (≤ 2 % water). |
 | **stable** | All conditions hold: building fraction is flat (2016→2022/23 change ≤ 3 pp and year-to-year range ≤ 6 pp), **and** the patch is either permanent water (≥ 90 % of valid months wet) or never noticeably wet (0 wet years). |
 | *(drop)* | Everything else: no valid water observations, or water appeared in some years but too few to be seasonal (likely a one-off flood or floodplain). |
 
@@ -61,7 +64,7 @@ The v3 script also defines a `tree_cover_loss` class (Hansen lossyear + GLCLU fo
 - Resolution: JRC is 30 m (Landsat) while our inputs are 10 m, so seasonal labels at water edges are coarse.
 - Time windows differ: the water rule uses 2016–2021, the building rule 2016–2023, and model inputs 2017–2022.
 - Thresholds set the class boundaries. Dropping ambiguous patches makes the kept set "easy" (clear-cut cases), which inflates scores and explains the high in-domain F1.
-- The gold-set audit (§4c) found three systematic error types: the "permanent water" test is too loose, lake infill / land reclamation is invisible to both sources, and small new construction is missed by Open Buildings.
+- The gold set (§4c) shows the rule is accurate on the patches it keeps (0.972 vs final human labels; may be optimistic, see §4c). The remaining failure mode is land reclamation / lake and river-bank infill, which neither source captures and which is not one of our classes.
 
 ## 2. Evaluation protocol
 
@@ -146,51 +149,63 @@ Phnom Penh-trained models (no Vientiane training data) on **285 human-labelled V
 | `M0_hgb` | 0.574 [0.517, 0.628] | 0.624 |
 
 - Cross-city transfer separates models that tie in-domain: spatial CNNs 0.75–0.79, temporal-only GRU 0.70, hand-crafted M0 0.47–0.57.
-- Pretraining helps transfer (ResNet-18 SSL4EO 0.785 vs scratch 0.722; Presto 0.707 vs 0.616; single seed).
+- Pretraining suggests better transfer (ResNet-18 SSL4EO 0.785 vs scratch 0.722; Presto 0.707 vs 0.616; single seed, no CI for the scratch runs; M0_rf 0.472 is in `results/vientiane/`).
 - Models side with the rule on 30–33 of the 39 rule-vs-human disagreements: they learned the rule. For the best model, the gap splits into domain shift (PP weak 0.97 → Vientiane weak 0.867) and rule-vs-human label gap (0.867 → 0.785).
-- QC sample is stratified on the rule label and excludes 15 `unsure` patches; one annotator, blind to the rule label.
+- QC sample is stratified on the rule label and excludes 15 `unsure` patches; one annotator, blind to the rule label, **not adjudicated**. In Phnom Penh a second annotator resolved 17 of 23 first-pass rule-vs-human disagreements in favour of the rule (§4c, not blind), so the Vientiane rule-vs-human gap (0.862) may be partly annotation noise.
 
 ## 4c. In-domain test: Phnom Penh gold set, human labels
 
-150 test-split patches, stratified on weak label × boundary/interior, 15 spatial blocks; 146 scored (4 human
-`drop`). One annotator, blind to the rule label. Full description, files and tables: [`results/gold_pp/README.md`](results/gold_pp/README.md),
-[`results/gold_pp/METRICS.md`](results/gold_pp/METRICS.md); reproduce with `python scripts/gold_eval.py`.
-CI = 95 % cluster bootstrap over blocks.
+150 test-split patches, stratified on weak label × boundary/interior, from 15 spatial blocks. **Two annotators:**
+annotator 1 labelled all 150 blind to the rule; annotator 2 re-labelled the 23 patches where annotator 1 disagreed
+with the rule, i.e. chose a different class (not blind to the rule; 17 changed to the rule label, 2 to `drop`, 1 to a
+third class, 3 kept). The 4 patches annotator 1 marked `drop` were not reviewed.
+`label_final` = annotator 2 on those 23, annotator 1 elsewhere; 144 scored (6 `drop`). Details, files and all
+tables: [`results/gold_pp/README.md`](results/gold_pp/README.md), [`results/gold_pp/METRICS.md`](results/gold_pp/METRICS.md);
+reproduce with `python scripts/gold_eval.py`. CI = 95 % cluster bootstrap over blocks. In the gold set, *boundary* =
+at least one of the 8 neighbours has a different label (stratification flag), not the ≥ 50 % definition of §2.
 
-| Model (3-seed ensemble) | Macro-F1 vs human [95 % CI] | Interior / boundary | On the 21 rule ≠ human patches: agrees with rule / human |
+| Model (3-seed ensemble) | Macro-F1 vs `label_final` [95 % CI] | Interior / boundary | On the 4 rule ≠ human patches: agrees with rule / human |
 |---|---|---|---|
-| **weak-label rule (v3)** | **0.853** [0.717, 0.927] | 0.914 / 0.794 | – |
-| `M2_cnn_k1`, `M2_cnn_k1_delta`, `M2_cnn_k3_delta`, `R18_scratch_delta`, `Presto_pretrained` | 0.840 (CI ≈ [0.72, 0.91]) | 0.91–0.93 / 0.75–0.77 | 19–21 / 0–1 |
-| `M0_hgb`, `M1_gru`, `R18_ssl4eo_delta` | 0.832–0.834 | 0.91–0.93 / 0.74–0.75 | 19–20 / 1 |
-| `M0_rf`, `M1_gru_delta`, `M2_cnn_k5_delta`, `Presto_scratch` | 0.820–0.827 | 0.90–0.91 / 0.73–0.74 | 19–20 / 0–1 |
+| **weak-label rule (v3)** | **0.972** [0.936, 0.993] | 0.972 / 0.972 | – |
+| `M2_cnn_k1`, `M2_cnn_k1_delta`, `R18_scratch_delta`, `Presto_pretrained` | 0.958 (CIs ≈ [0.92, 0.99]) | 0.97–0.99 / 0.93–0.94 | 3–4 / 0–1 |
+| `M1_gru`, `M2_cnn_k3_delta`, `R18_ssl4eo_delta` | 0.950–0.951 | 0.97–0.99 / 0.92–0.93 | 3 / 1 |
+| `M0_hgb` | 0.944 [0.901, 0.969] | 0.99 / 0.90 | 3 / 1 |
+| `M2_cnn_k5_delta`, `Presto_scratch`, `M0_rf`, `M1_gru_delta` | 0.930–0.937 | 0.96–0.97 / 0.90 | 3–4 / 0–1 |
 
-- Weak-label F1 0.95–0.98 → human-label F1 0.82–0.84; **no model exceeds the rule**, and in-domain the models are
-  statistically indistinguishable.
-- Models reproduce the rule's mistakes (≤ 1 of 21 corrected), the same pattern as Vientiane.
-- Rule errors are systematic: reason "permanent water" is right only 57 % of the time (vs 82–96 % for other
-  reasons); errors cluster in the stable strata (boundary 0.64, interior 0.79) and in 2 of 15 blocks (604, 605).
-- The model's probability for the rule label partly flags rule errors (AUC 0.71 for M2_cnn_k1(_delta), 0.54–0.57
-  for M0 / Presto; 21 positives, preliminary).
+- **The rule is accurate on the patches it keeps** (4 disagreements in 144). Weak-label test F1 (0.95–0.98, §4)
+  is therefore a reasonable proxy for human-label F1 on this subset.
+- **No model beats the rule**, and in-domain the models are statistically indistinguishable (overlapping CIs).
+  On the 4 patches where rule and final label disagree, the models agree with the rule on 3–4 (small n).
+- **Sensitivity (annotator 1 only, blind, single annotator):** rule 0.841, models 0.807–0.827, 23 disagreements
+  (METRICS.md §3; 146 scored patches vs 144). The rule stays above every model. Annotator 2 (not blind to the
+  rule) sided with the rule on 17 of the 23 first-pass disagreements, which is where the ~0.13 difference comes from.
+- **Caveat:** only disagreements were re-reviewed, so errors shared by the rule and annotator 1 would not be found;
+  the 0.972 may be optimistic. The sample excludes the 42 % of patches the rule drops.
+- **Remaining failure mode:** land reclamation / lake and river-bank infill (3 gold patches dropped as out of
+  taxonomy; Q101 reclaimed then built, rule: seasonal water), small shoreline / water changes (Q010, Q037), and one
+  new-construction patch the rule calls stable (Q046).
 
 ## 4d. Label-cleaning retrain (v4 labels)
 
 [`labels/02_make_labels_v4.py`](labels/02_make_labels_v4.py) tightens the permanent-water test and drops suspected
-lake infill. Result: no kept patch changes class, **360 more patches are dropped** (3731 → 3371,
+lake infill. Result (checked on the full feature export): no kept patch changes class, **360 more patches are dropped** (3731 → 3371,
 [`labels/v4_drop_ids.txt`](labels/v4_drop_ids.txt)); test blocks unchanged (v4 split: train 2202 / val 452 /
 test 519 / buffer 198). Retrained M0_hgb, M2_cnn_k1_delta, Presto_pretrained × 3 seeds (SageMaker job
 `labelsv4-1130-220049`, data channel `raw_v4/`).
 
-| On all 146 gold patches | M0_hgb | M2_cnn_k1_delta | Presto_pretrained |
+| On the 144 gold patches (`label_final`) | M0_hgb | M2_cnn_k1_delta | Presto_pretrained |
 |---|---|---|---|
-| trained on v3 | 0.834 | 0.840 | 0.840 |
-| trained on v4 | 0.840 | 0.839 | 0.846 |
-| Δ [paired block-bootstrap 95 % CI] | +0.006 [−0.028, 0.041] | −0.001 [−0.025, 0.022] | +0.006 [−0.021, 0.034] |
+| trained on v3 | 0.944 | 0.958 | 0.958 |
+| trained on v4 | 0.944 | 0.936 | 0.943 |
+| Δ [paired block-bootstrap 95 % CI] | +0.000 [−0.030, 0.032] | −0.022 [−0.057, 0.000] | −0.014 [−0.054, 0.016] |
 
-**No detectable effect.** On the 16 gold patches that v4 drops, models score ~0.2 before and after: removing noisy
-examples does not teach the model the right answer for them. The v4 rule's own 0.923 is on the 130 patches it keeps
-(89 % coverage), i.e. abstention, not higher accuracy. Disclosure: the v4 permanent-water threshold (0.7) was chosen
-after inspecting gold-set errors. Weak-label test scores of v4 runs (0.97–0.99) are on a smaller test set (519) and
-are not comparable to §4.
+**No gain, if anything slightly worse.** On the 14 gold patches that v4 drops, the v4-trained models score lower
+than the v3-trained ones (0.59 → 0.44–0.54). The v3 label of these 14 matches label_final on 12 but annotator 1
+on only 5 (7 were resolved to the rule by the non-blind annotator 2), so whether v4 removed noise or useful
+examples cannot be settled here; what is clear is that it brought no gain. The v4 rule's own 0.984 is on the 130 patches it keeps (90 % coverage), i.e.
+abstention, not better labels. Disclosure: the v4 permanent-water threshold (0.7) was chosen after inspecting
+first-pass gold-set disagreements. Weak-label test scores of v4 runs (0.97–0.99) are on a smaller test set (519)
+and are not comparable to §4.
 
 ## 5. Reproduce
 
@@ -293,12 +308,17 @@ artifacts/            inference bundle: norm_stats.json, *_s0.pt, M0_*.joblib, e
 
 ## 7. Known limitations / next steps
 
-- **Labels are the bottleneck.** Models trained on the rule reproduce the rule; dropping suspicious patches (v4) does
-  not help. Next: a small set of human labels from *train* blocks (prioritised by low model confidence in the rule
-  label, §4c), used to fine-tune, evaluated on the same gold set.
-- Gold set: one annotator, 15 blocks, sampled only from rule-labelled patches (the 2669 rule `drop` patches are
-  not represented) → optimistic, wide CIs. A second annotator on a subset would give inter-annotator agreement.
-- Class taxonomy has no class for land reclamation / lake infill, which is common along Phnom Penh's water bodies.
+- **Coverage, not accuracy, is the main gap.** The rule is accurate on the patches it keeps (0.972), but it drops
+  42 % of the city (2669 patches), and neither the gold set nor the test metrics cover them. Next: human labels on a
+  sample of rule-`drop` patches, to measure how the models behave where no weak label exists.
+- Land reclamation / lake and river-bank infill is common along Phnom Penh's water bodies but has no class; a fourth
+  class (or explicit exclusion) is needed.
+- Gold set: 150 patches from 15 blocks; annotator 2 reviewed only the 23 rule-vs-annotator-1 disagreements and was
+  not blind to the rule, so rule accuracy may be overestimated. A blind second pass on a sample of agreements would
+  bound this.
+- Vientiane (§4b): single annotator, not adjudicated.
+- Dropping suspicious patches with the v4 rule brought no gain (3 models, 144 gold patches); improving the model
+  likely needs correct labels for the hard cases rather than fewer labels.
 - Context-window models see zero-filled `drop` neighbours; exporting all 6400 patches would fix this.
 - Single spatial split; block-level cross-validation would give tighter uncertainty.
 - Year range (2017–2022) inferred from `onset_year` and the export file names; confirm with the data owner.
