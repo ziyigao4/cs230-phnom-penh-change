@@ -1,6 +1,6 @@
 # Transfer test: Vientiane, human-labelled (2026-11-09)
 
-> **Update 2026-12-05:** this page is the single-seed (seed 0) run. With 3 seeds ([`../vientiane_multiseed/`](../vientiane_multiseed/README.md)) observation 2 (pretraining helps transfer) does not hold and observation 3 reverses for the CNN (delta inputs help it). The rule-vs-human QC analysis below is unaffected.
+> **Update 2026-12-05:** the model tables on this page are the single-seed (seed 0) run. The 3-seed results in [`../vientiane_multiseed/`](../vientiane_multiseed/README.md) (README §4b) supersede them; observations 2, 3 and 5 below are stated for 3 seeds. The rule-vs-human QC analysis (§1) does not depend on seeds.
 
 Models trained **only on Phnom Penh weak labels** (seed-0 weights from `artifacts/`), evaluated on 285
 human-labelled Vientiane patches. No Vientiane data was used for training or model selection.
@@ -8,7 +8,7 @@ human-labelled Vientiane patches. No Vientiane data was used for training or mod
 ## Data
 
 - `vientiane_qc_labels.csv`: 300 QC patches sampled **100 per weak-label class** (stratified on the rule label,
-  not random). Columns: `weak_label` (same Dynamic World rule as Phnom Penh), `human_label` (one annotator, blind;
+  not random). Columns: `weak_label` (same v3 weak-label rule as Phnom Penh, `labels/02_make_labels_v3.py`: Open Buildings Temporal + JRC GSW, not Dynamic World), `human_label` (one annotator, blind;
   the annotator's class `persistent` = `urban`), `lat`, `lon`.
 - 15 patches marked `unsure` are excluded → **285 scored patches** (human: 110 stable / 77 seasonal / 98 urban).
 - Run: SageMaker job `vientiane-1110-050658`, `src/predict.py predict` (see README §5b). Presto used lat/lon
@@ -49,16 +49,21 @@ Full metrics and confusion matrices: `METRICS.md`, `metrics.json`; per-patch pro
 1. **Cross-city transfer separates models that look identical in-domain.** On Phnom Penh all models score
    0.95–0.98; on Vientiane hand-crafted features (M0) drop to 0.47–0.57, the temporal-only GRU to 0.70, and
    spatial CNNs reach 0.75–0.79.
-2. **Pretraining helps transfer** (single seed, CIs overlap): ResNet-18 SSL4EO 0.785 vs scratch 0.722;
-   Presto pretrained 0.707 vs scratch 0.616. In-domain the pretrained and scratch versions were tied.
-3. **Difference-from-first-year inputs hurt transfer** (M2 0.752 → 0.669, GRU 0.701 → 0.511) although they were
-   neutral in Phnom Penh — hypothesis (untested): the first-year baseline level differs between cities.
+2. **Pretraining does not help transfer (3 seeds).** Seed 0 alone suggested a gain (ResNet-18 SSL4EO 0.785 vs
+   scratch 0.722; Presto 0.707 vs 0.616), but with 3 seeds the ensemble differences are R18 SSL4EO − scratch
+   −0.035 [−0.087, +0.015] and Presto pretrained − scratch −0.018 [−0.081, +0.042]; seed 0 was the best of the
+   three SSL4EO seeds. In-domain the pretrained and scratch versions were tied.
+3. **Difference-from-first-year inputs: model-dependent (3 seeds).** Seed 0 suggested they hurt (M2 0.752 → 0.669,
+   GRU 0.701 → 0.511); with 3 seeds they help the CNN (`M2_cnn_k1_delta` − `M2_cnn_k1` +0.067 [+0.019, +0.122])
+   and are borderline harmful for the GRU (`M1_gru_delta` − `M1_gru` −0.062 [−0.119, +0.001]). In Phnom Penh
+   they were neutral.
 4. **The models learned the rule, not the human notion of change.** Where rule and human disagree, the best
-   models side with the rule 30–33 times out of 39. Their agreement with the rule (≈0.86) equals the rule's own
+   models side with the rule 30–33 times out of 39 (3-seed ensembles of the best CNNs: 31–34). Their agreement with the rule (≈0.86) equals the rule's own
    agreement with humans (0.862).
-5. For the best model the gap from in-domain to human labels splits roughly in half:
-   Phnom Penh weak 0.97 → Vientiane weak 0.867 (**domain shift ≈ −0.10**) → Vientiane human 0.785
-   (**rule-vs-human label gap ≈ −0.08**). Training on Vientiane weak labels can at best close the first part
+5. For the best model the gap from in-domain to human labels splits into two parts. With 3 seeds the best model
+   is the `M2_cnn_k3_delta` ensemble: Phnom Penh weak ≈ 0.97 → Vientiane weak 0.897 (**domain shift ≈ −0.07**)
+   → Vientiane human 0.805 (**rule-vs-human label gap ≈ −0.09**). (Seed 0 alone, `R18_ssl4eo_delta`:
+   0.97 → 0.867 → 0.785.) Training on Vientiane weak labels can at best close the first part
    (ceiling ≈ 0.86 vs human); exceeding the rule needs better labels.
 
 ## Caveats
@@ -66,5 +71,6 @@ Full metrics and confusion matrices: `METRICS.md`, `metrics.json`; per-patch pro
 - The QC sample is stratified on the weak label and excludes `unsure`, which favours the rule; numbers are not
   city-wide accuracy estimates.
 - One annotator, no inter-annotator agreement yet.
-- Single seed per model; with n = 285 the CI half-width is ≈ 0.05, so differences < 0.05 between models are not
-  significant without a paired test.
+- The tables on this page are single-seed with patch-level CIs. Seed variance across cities is large (sd up to
+  0.094), so use the 3-seed tables and paired block-bootstrap differences in
+  [`../vientiane_multiseed/METRICS.md`](../vientiane_multiseed/METRICS.md) for model comparisons.
