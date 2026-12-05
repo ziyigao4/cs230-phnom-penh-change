@@ -1,0 +1,13 @@
+job,status,instance,gpu,billable_sec,billable_h,usd_per_h,cost_usd,start_utc,end_utc,purpose,reported_in
+smoke-1109-185125,Failed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,396,0.11,1.408,0.15,2026-11-09T18:52:09Z,2026-11-09T18:58:45Z,"run_all.py smoke test (400 patches, 1 epoch), 5 models",-
+full-1109-190021,Completed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,18248,5.069,1.408,7.14,2026-11-09T19:02:51Z,2026-11-10T00:06:59Z,main ladder: 11 models x 3 seeds on v3 labels (all except M1_gru_delta),§4
+export-1109-194843,Completed,ml.g5.2xlarge,1x NVIDIA A10G 24 GB,340,0.094,1.515,0.14,2026-11-09T19:49:33Z,2026-11-09T19:55:13Z,predict.py export: inference bundle,§5b
+full-1110-014624,Completed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,383,0.106,1.408,0.15,2026-11-10T01:48:09Z,2026-11-10T01:54:32Z,"M1_gru_delta x 3 seeds (same EXPS config, added after the main run)",§4
+export-1110-020015,Completed,ml.g5.2xlarge,1x NVIDIA A10G 24 GB,395,0.11,1.515,0.17,2026-11-10T02:01:37Z,2026-11-10T02:08:12Z,predict.py export: inference bundle incl. M1_gru_delta,§5b
+vientiane-1110-050658,Completed,ml.g5.2xlarge,1x NVIDIA A10G 24 GB,289,0.08,1.515,0.12,2026-11-10T05:07:53Z,2026-11-10T05:12:42Z,predict.py: Vientiane cross-city inference,§4b
+labelsv4-1130-220049,Completed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,1548,0.43,1.408,0.61,2026-11-30T22:03:03Z,2026-11-30T22:28:51Z,"v4-label retrain: M0_hgb, M2_cnn_k1_delta, Presto_pretrained x 3 seeds",§4d
+hlw5-1204-100640,Completed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,1618,0.449,1.408,0.63,2026-12-04T10:07:28Z,2026-12-04T10:34:26Z,"run_all.py with human_labels override, weight 5, same 3 models x 3 seeds",not yet in README
+hlseq-1204-103550,Completed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,2912,0.809,1.408,1.14,2026-12-04T10:36:39Z,2026-12-04T11:25:11Z,run_seq.py (no hyperparameters passed),not yet in README
+vtseedtest-1205-051335,Completed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,365,0.101,1.408,0.14,2026-12-05T05:16:23Z,2026-12-05T05:22:28Z,"vt_seeds.py test, M0_hgb + M1_gru, seed 1",not yet in README
+vtseed1-1205-052428,Completed,ml.g5.xlarge,1x NVIDIA A10G 24 GB,5857,1.627,1.408,2.29,2026-12-05T05:25:13Z,2026-12-05T07:02:50Z,"vt_seeds.py, seed 1",not yet in README
+vtseed2-1205-052448,Completed,ml.g5.2xlarge,1x NVIDIA A10G 24 GB,5716,1.588,1.515,2.41,2026-12-05T05:25:36Z,2026-12-05T07:00:52Z,"vt_seeds.py, seed 2",not yet in README
