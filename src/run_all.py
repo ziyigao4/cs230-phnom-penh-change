@@ -126,6 +126,9 @@ def run_m0(kind, seed):
     else:
         clf = HistGradientBoostingClassifier(max_iter=400, learning_rate=0.05, class_weight="balanced", random_state=seed)
     clf.fit(Xtr, TR.y)
+    if os.environ.get("SAVE_ALL_SEEDS"):
+        import joblib
+        joblib.dump(clf, os.path.join(args.out, f"M0_{kind}_s{seed}.joblib"), compress=3)
     pa = clf.predict_proba(feats)
     return pa, metrics(VA.y.values, pa[VA.row.values], VA), metrics(TE.y.values, pa[TE.row.values], TE)
 
@@ -347,7 +350,7 @@ for seed in seeds:  # seed 0 for every model first, so partial results are alrea
             else:
                 pa, vm, tm, extra, model = train_deep(cfg, seed)
                 save_run(run, pa, vm, tm, {"cfg": cfg, "seed": seed, **extra})
-                if seed == 0:
+                if seed == 0 or os.environ.get("SAVE_ALL_SEEDS"):
                     torch.save(model.state_dict(), os.path.join(args.out, f"{run}.pt"))
                 del model
                 torch.cuda.empty_cache()

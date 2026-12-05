@@ -1,5 +1,7 @@
 # Transfer test: Vientiane, human-labelled (2026-11-09)
 
+> **Update 2026-12-05:** this page is the single-seed (seed 0) run. With 3 seeds ([`../vientiane_multiseed/`](../vientiane_multiseed/README.md)) observation 2 (pretraining helps transfer) does not hold and observation 3 reverses for the CNN (delta inputs help it). The rule-vs-human QC analysis below is unaffected.
+
 Models trained **only on Phnom Penh weak labels** (seed-0 weights from `artifacts/`), evaluated on 285
 human-labelled Vientiane patches. No Vientiane data was used for training or model selection.
 
