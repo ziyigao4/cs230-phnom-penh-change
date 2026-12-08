@@ -1,6 +1,6 @@
 # Land-cover change in Phnom Penh from monthly Sentinel-1/2 time series
 
-CS230 (Stanford, Autumn 2026) team project. Given 72 months (Jan 2017 – Dec 2022) of Sentinel-2 + Sentinel-1
+CS230 (Stanford, Autumn 2026) team project. Given 72 months (Jan 2016 – Dec 2021) of Sentinel-2 + Sentinel-1
 imagery for a 320 m × 320 m patch, classify what happened to it:
 
 | Class | Meaning |
@@ -62,7 +62,7 @@ The v3 script also defines a `tree_cover_loss` class (Hansen lossyear + GLCLU fo
 
 - Both sources are model outputs, so their errors propagate into the labels.
 - Resolution: JRC is 30 m (Landsat) while our inputs are 10 m, so seasonal labels at water edges are coarse.
-- Time windows differ: the water rule uses 2016–2021, the building rule 2016–2023, and model inputs 2017–2022.
+- Time windows: model inputs and the water rule both cover 2016–2021; the building rule uses 2016–2023 (2022–2023 only to check that new buildings persist).
 - Thresholds set the class boundaries. Dropping ambiguous patches makes the kept set "easy" (clear-cut cases), which inflates scores and explains the high in-domain F1.
 - The gold set (§4c) shows the rule is accurate on the patches it keeps (0.972 vs final human labels; may be optimistic, see §4c). The remaining failure mode is land reclamation / lake and river-bank infill, which neither source captures and which is not one of our classes.
 
@@ -95,7 +95,7 @@ neighbours with a different label).
 | `R18_scratch_delta` vs `R18_ssl4eo_delta` | 32 × 32 frames upsampled × 2 | ResNet-18 frame encoder (random init vs **SSL4EO-S12 MoCo** Sentinel-2 weights; B2/B3/B4/B8 conv1 filters copied) → temporal Transformer | does remote-sensing pretraining help? |
 | `Presto_scratch` vs `Presto_pretrained` | 16 sub-patch (8 × 8 px) mean series, 72 months = 3 × 24-month chunks; missing bands masked | **Presto** encoder (pretrained S1/S2 pixel-time-series foundation model) + MLP head on mean/std of embeddings | does a time-series foundation model help? |
 
-`_delta` = 8 extra channels: value minus the patch's first-year mean (targets the "always built-up patch predicted as
+`_delta` = 8 extra channels: value minus the patch's first-year (2016) mean (targets the "always built-up patch predicted as
 urban" error found in the milestone error analysis).
 
 Training: AdamW (wd 0.05), one-cycle LR, label smoothing 0.1, √-inverse-frequency class weights, mixed precision,
@@ -346,4 +346,3 @@ artifacts/            inference bundle: norm_stats.json, *_s0.pt, M0_*.joblib, e
   likely needs correct labels for the hard cases rather than fewer labels.
 - Context-window models see zero-filled `drop` neighbours; exporting all 6400 patches would fix this.
 - Single spatial split; block-level cross-validation would give tighter uncertainty.
-- Year range (2017–2022) inferred from `onset_year` and the export file names; confirm with the data owner.
